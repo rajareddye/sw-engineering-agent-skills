@@ -1,0 +1,101 @@
+# keyword_map.yaml — deterministic Test keyword -> PlantUML mapping.
+# keyword_test_to_context.py attaches matching rules to parsed steps; the scenario
+# author uses those mappings when generating the Markdown and PlantUML.
+#
+# Rule matching: `match` is a case-insensitive full-match regex against the
+# keyword name (whitespace collapsed). First matching rule wins.
+#
+# Template placeholders inside `puml`:
+#   {a0} {a1} ...    positional call arguments (named `x=y` args excluded)
+#   {kw:name}        value of named argument `name=...`
+#   {g1} {g2} ...    regex capture groups of `match`
+#   {env:key}        ctx.environment[key]
+#   {x|y|default}    alternatives left to right; `y` may be another reference
+#                    (aN, gN, kw:x, env:x), the last item may be a literal
+#   {client}         a run of consecutive lines containing {client} is repeated per
+#                    client (clients from the call args, else context clients;
+#                    `clients_from: gN` takes them from a capture group)
+#   @call <keyword>  render another keyword inline with the same call args
+#   @predefines {gN} if the referenced params dict has a 'predefines' key, emit
+#                    'note over client_n : predefined: <methods>'
+#
+# `when: {aN: regex}` / `when: {kw:name: regex}`: rule only applies if positional
+# arg N / named arg `name` (resolved) fully matches the regex - put such a rule
+# before the unconditional one.
+#
+# `review_args`: named args that change what the keyword does; when a call
+# passes one, the renderer adds a `' REVIEW-LLM:` line so the diagram is checked.
+#
+# Only add a rule after reading the keyword body in the keyword resource files; the diagram
+# must never show interactions the keyword does not perform or verify.
+
+
+# NOTE: stripped-down skeleton with minimal examples; extend each section in the same shape.
+
+participants:   # fixed order; only aliases actually used are declared
+  - {alias: US,   decl: 'participant "Test\n(service role)" as US'}
+  - {alias: PRODUCT, decl: 'participant "PRODUCT" as PRODUCT #LightBlue'}
+  - {alias: CLIENT, decl: 'participant "{client}\n<<client mock>>" as {client}'}
+  - {alias: MOCK, decl: 'participant "Platform mocks\n(LD_PRELOAD)" as MOCK'}
+
+mock_libraries:
+  proj_name_25.so: example platform mock (storage handling)
+  proj_name_24.so: example platform mock (mode handling)
+
+interfaces:
+  control_methods: [projMember01, projMember04]
+  client_methods: [projMember61, sendAck]
+  events: [projMember20, projMember22]
+
+# Wrapper keywords are unwrapped: the wrapped keyword is rendered inside `frame`
+# (null = no frame). `inner` = index of the wrapped keyword name in the args.
+wrappers:
+  Wait Until Keyword Succeeds: {inner: 2, frame: 'loop retry until passes (timeout {a0}, every {a1})'}
+  Run Keyword And Ignore Error: {inner: 0, frame: 'group errors ignored'}
+  Run Keyword And Return Status: {inner: 0, frame: null}
+
+# Pure Test bookkeeping — never drawn.
+ignore:
+  - 'Log( To Console| Many)?'
+  - 'Set (Test|Suite|Global|Local) Variable'
+  - 'Create (List|Dictionary)'
+  - 'Evaluate'
+
+rules:
+  # Setup / teardown: fixed interactions with named keyword args and env fallbacks.
+  - match: 'general_setup'
+    summary: Installs platform-mock predefines and starts PRODUCT.
+    puml: |
+      US -> MOCK : predefine platform mock answers\n({env:mock_predef|default})
+      US -> PRODUCT : start PRODUCT (config {env:product_cfg|product_config.json})
+  - match: 'general_teardown.*'
+    summary: Stops PRODUCT, collects logs, cleans up.
+    puml: |
+      US -> PRODUCT : stop PRODUCT, collect logs, clean up
+
+  # Per-client keyword: lines containing {client} repeat per client; review_args flag
+  # named args that change behavior; @call reuses another rule.
+  - match: 'ProjType78 valid'
+    review_args: [projMember111]
+    summary: Clients offer the service; PRODUCT queries each client once.
+    puml: |
+      {client} -> PRODUCT : offer ClientService
+      PRODUCT -> {client} : projMember61()
+      {client} --> PRODUCT : response (predefined)
+  - match: 'ProjType86 with reboot valid'
+    summary: Simulated reboot - PRODUCT restarted with mock answers.
+    puml: |
+      US -> PRODUCT : wait until PRODUCT process has terminated
+      US -> MOCK : reset + predefine answers\n({kw:mock_file|example_mock.json})
+      US -> PRODUCT : restart PRODUCT
+      @call ProjType78 valid
+
+  # Assertions: capture groups ({g1}) and positional args ({a0}, {a1}).
+  - match: 'Should Be Equal( As \w+)?'
+    summary: Asserts equality.
+    puml: |
+      note over US : assert {a0} == {a1}
+  - match: '(Should .*)'
+    summary: Assertion.
+    puml: |
+      note over US : assert {g1} {a0} {a1|}

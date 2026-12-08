@@ -1,0 +1,41 @@
+{
+  "name": "sw-engineering-agent-skills",
+  "displayName": "SW Engineering Agent Skills",
+  "description": "Agent skills for code review, architecture documentation, coverage-gap discovery, scenario documentation and repository setup.",
+  "version": "0.1.1",
+  "publisher": "rajareddye",
+  "license": "MIT",
+  "homepage": "https://marketplace.visualstudio.com/publishers/rajareddye",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rajareddye/sw-engineering-agent-skills.git"
+  },
+  "bugs": {
+    "url": "https://github.com/rajareddye/sw-engineering-agent-skills/issues"
+  },
+  "engines": {
+    "vscode": "^1.108.0"
+  },
+  "categories": [
+    "AI",
+    "Chat"
+  ],
+  "keywords": [
+    "agent skills",
+    "copilot",
+    "code review",
+    "architecture"
+  ],
+  "contributes": {
+    "chatSkills": [
+      { "path": "./skills/concept-implementation/SKILL.md" },
+      { "path": "./skills/coverage-delta-gaps/SKILL.md" },
+      { "path": "./skills/ground-and-explain/SKILL.md" },
+      { "path": "./skills/onboarding/SKILL.md" },
+      { "path": "./skills/product-architecture-guide/SKILL.md" },
+      { "path": "./skills/product-code-review/SKILL.md" },
+      { "path": "./skills/regtest-keyword-test-to-scenario/SKILL.md" },
+      { "path": "./skills/setup-git-repos/SKILL.md" }
+    ]
+  }
+}

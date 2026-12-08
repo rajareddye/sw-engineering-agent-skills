@@ -1,0 +1,44 @@
+llm:
+  provider: vscode-copilot
+  integration: vscode-chat
+  mode: vscode-native-tools-first
+  model: configured-in-vscode
+
+mcp:
+  preferred: true
+  purpose: repository-and-file-orchestration
+  deterministic_fallback: native-source-control-or-terminal
+  git_capabilities:
+    - resolve-ref
+    - reflog
+    - diff
+    - status
+  file_capabilities:
+    - stat
+    - read-text
+    - read-bytes
+    - write-atomic
+    - delete
+  execution_capability:
+    - run-pure-python-parser
+  policy: "Use the actual native tool schemas exposed in the current VS Code session. Do not invent MCP server or tool names."
+
+parser:
+  script: scripts/parse_delta_gaps.py
+  input: json-stdin
+  output: json-stdout
+  access: pure-computation-only
+
+review:
+  contract: rules/rulebook.yaml
+  phase: discover
+  output: delta_gaps.json
+  production_extensions:
+    - .c
+    - .cc
+    - .cpp
+    - .cxx
+    - .h
+    - .hh
+    - .hpp
+    - .hxx

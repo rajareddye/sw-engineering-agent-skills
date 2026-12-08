@@ -1,0 +1,34 @@
+llm:
+  provider: vscode-copilot
+  integration: vscode-chat
+  mode: vscode-native-tools-first
+  model: configured-in-vscode
+
+mcp:
+  preferred: true
+  deterministic_fallback: native-source-control-or-terminal-git
+  capabilities:
+    - git-diff
+    - git-log
+    - git-show
+    - git-difftool -d --no-symlinks
+  note: "Prefer an available Git MCP tool to resolve the diff for a given repository + branch/commit-id. Fall back to VS Code Source Control or terminal git commands (git diff, git show, git log) only when no Git MCP tool is available. Users may also share files, a diff/PR, or pasted code directly, in which case no fetch is needed."
+
+review:
+  rules_file: rules/rulebook.yaml
+  input_formats:
+    - source-file
+    - diff-or-pr
+    - pasted-code-snippet
+    - repository-plus-branch-or-commit-id
+  source_extensions:
+    - .c
+    - .cc
+    - .cpp
+    - .cxx
+    - .h
+    - .hh
+    - .hpp
+    - .hxx
+  source_instructions:
+    - reference/PRODUCT_ARCHITECTURE_LEARNING_GUIDE.md

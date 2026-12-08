@@ -1,0 +1,140 @@
+# Example skeleton of the review rulebook (stripped down to minimal examples).
+# Keep the structure; add real rules in the same shape.
+schema_version: 1.0.0
+skill: product-code-review
+source:
+  - path/to/review_lessons_learnt.md
+  - path/to/architecture_learning_guide.md
+
+role:
+  title: PRODUCT C++ Code Reviewer
+  competence_ref: CODE_REPO / client_pkg reviewer expectations
+  mandate:
+    - Review C++14 code changes (files, diffs, or pasted snippets) against this rulebook.
+    - Identify concrete violations with file/symbol location, not generic style opinions.
+    - Provide the smallest actionable recommendation that resolves each finding.
+    - Deliver results in the structured format defined in report_templates.
+
+standard_context:
+  repository: CODE_REPO (PRODUCT_LONG_NAME / client_pkg client)
+  language: C++14
+  input_format: "Files, a diff/PR, or pasted code; or a repository + branch/commit-id resolved via Git diff retrieval."
+
+review_target_resolution:
+  purpose: "Determine what to diff and fetch the actual changed content before any rule is applied."
+  required_inputs:
+    - repository
+    - branch_name_or_commit_id
+    - base_branch_or_commit
+  if_user_already_shared_files_or_a_diff: "Use that content directly; do not re-fetch."
+  if_any_required_input_missing: "Ask the user for the missing input(s). Never guess."
+  diff_retrieval:
+    preferred_method: "A Git MCP tool that returns the diff against the base."
+    fallback_method: "Terminal git commands (git diff, git show) when no Git MCP tool is available."
+    on_failure: "Report that the diff could not be retrieved and stop."
+
+historical_feedback_policy:
+  consolidation: "Treat repeated comments as one rule."
+  ignore_rows:
+    - "Assignment, rebase, merge or status notices without engineering guidance"
+  application:
+    - "Use a historical rule only when the diff contains concrete evidence that it applies."
+
+architecture_learning_guide_policy:
+  source_file: "path/to/architecture_learning_guide.md"
+  architecture_rules_file: "rules/architecture_rules.yaml"
+  required_use:
+    - "Load architecture_rules.yaml for boundary-crossing changes; a broken active rule is a finding citing its ARCH-PRODUCT id."
+  evidence_policy:
+    - "The guide is a reference, not proof that unchanged code is correct."
+
+review_contract:
+  finding_requires:
+    - exact_rule_id_cited
+    - concrete_file_and_symbol_or_line
+    - issue_description
+    - recommendation_or_fix
+  classifications:
+    - "Finding (rule violated)"
+    - "No issues in section"
+    - "Not applicable to this change"
+  every_rulebook_section_must_appear_in_coverage: true
+
+review_routing:
+  strategy: "Route conservatively from changed paths and diff content; include a section when ambiguous."
+  always_review_general: true
+  always_review: ["10"]
+  signals:
+    - id: code_structure_and_api
+      paths: ["*.cpp", "*.hpp", "src/**"]
+      keywords: ["class", "struct", "namespace", "unique_ptr"]
+      lesson_sections: ["1"]
+    - id: concurrency_and_state
+      paths: ["**/*thread*", "**/*task*"]
+      keywords: ["thread", "mutex", "future", "cancel"]
+      lesson_sections: ["11"]
+  fallback: "If no signal matches, review every lesson section."
+
+# Flat rule set; ids B1..Bn.
+rules_general:
+  - id: B1
+    requirement: "Helper functions should be private, static, or in an unnamed namespace when they do not use object state."
+    recommendation: "Reduce visibility of helpers that do not access class members."
+  - id: B2
+    requirement: "Avoid duplicating logic across functions."
+    recommendation: "Extract repeated code into a common helper."
+
+# Hierarchical rule set; section_id + rules with N.M ids.
+rules_lessons:
+  - section_id: "1"
+    section_title: "Code Organisation"
+    rules:
+      - id: "1.1"
+        title: Keep helper classes at file scope, not inside functions
+        rule: "Implementation-detail classes must live at the top of the .cpp file (anonymous namespace), not inside a function body."
+        why: "Keeps functions short and improves readability."
+        example: "BAD: void f() { struct Handle {...}; }  GOOD: namespace { struct Handle {...}; } void f() {...}"
+  - section_id: "10"
+    section_title: Housekeeping
+    rules:
+      - id: "10.1"
+        title: Remove unused includes
+        rule: "Remove unused includes from headers and sources."
+        why: "Reduces compile-time dependencies."
+  - section_id: "11"
+    section_title: "Lifecycle, Concurrency & State Machines"
+    rules:
+      - id: "11.1"
+        title: Use RAII locking
+        rule: "Use std::lock_guard / std::unique_lock instead of manual lock()/unlock()."
+        why: "Manual unlock is skipped on early return or exception."
+
+report_templates:
+  finding_block:
+    section_title: "Findings"
+    fields:
+      - "Rule ID (e.g. B1 or 1.1)"
+      - "File / Symbol / Line"
+      - "Issue (what is wrong)"
+      - "Recommendation (the smallest fix)"
+  coverage_checklist:
+    section_title: "Rule Coverage (Mandatory)"
+    mandatory: true
+    per_entry_fields:
+      rule_id: "e.g. B1 or 1.1"
+      status: ["Finding reported", "No issues found", "Not applicable to this change"]
+  summary_block:
+    section_title: "Summary"
+    fields: ["Total findings", "Sections with issues", "Verdict"]
+    verdict_options: ["Approved", "Changes Requested"]
+    no_findings_text: "No issues found -- Approved."
+
+execution_rules:
+  - id: EXEC-001
+    rule: "Preserve rule IDs and section numbering verbatim in every finding."
+  - id: EXEC-002
+    rule: "Never report a finding without a concrete file/symbol/line."
+  - id: EXEC-003
+    rule: "Only flag evidence-backed violations of rulebook rules."
+  - id: EXEC-004
+    rule: "Every rule must appear in the coverage checklist."

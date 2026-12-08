@@ -1,0 +1,190 @@
+schema_version: 1.0.0
+skill: coverage-delta-gaps
+
+role:
+  title: C++ Delta Coverage Gap Discovery
+  mandate:
+    - "Deterministically calculate modified production lines intersected with uncovered Coverage-tool lines."
+    - "Use native VS Code/MCP tools for repository and file operations when available."
+    - "Use Python only for parsing, normalization, intersection, and validation."
+    - "Do not add, modify, inspect, recommend, build, or run tests in Phase 1."
+    - "Do not modify production code."
+
+required_inputs:
+  - repository
+  - base_branch
+  - coverage_report
+  - source_root
+  - feature_branch_when_using_branch_creation_point
+
+input_rules:
+  missing_input: "Ask only for the missing input and stop. Never infer defaults."
+  repository: "Use the Git worktree containing source_root; do not assume the workspace parent is the repository."
+  source_root: "Must be an existing directory inside the repository."
+  coverage_report: "Must be an existing readable Coverage-tool coverage XML file."
+  output: "Must be the repository-root file delta_gaps.json."
+
+base_resolution:
+  ordinary_ref:
+    verify: "git rev-parse --verify <base_branch>^{commit}"
+  branch_creation_point:
+    accepted_values:
+      - "branch creation point"
+      - "branch-creation-point"
+    required_input: feature_branch
+    reflog_command: "git reflog show --format='%H%x09%gs' <feature_branch>"
+    selection: "Exactly one reflog subject must start with 'branch: Created from '."
+    verification: "git rev-parse --verify <selected_hash>^{commit}, then resolve its first parent"
+    comparison_base: "The first parent of the verified creation snapshot is the comparison base, so the creation snapshot itself remains included in the delta."
+    forbidden: "Never substitute current HEAD, date, or a remembered hash. Do not use the creation snapshot itself as the comparison base."
+  feature_verification: "When supplied, feature_branch must resolve to HEAD."
+  comparison: "Always calculate git diff -U0 <resolved_base>...HEAD."
+
+mcp_orchestration:
+  preferred: true
+  purpose: "Own Git/ref resolution, reflog, diff, status, source/report reads, and artifact writes."
+  tool_policy:
+    - "Use the actual native VS Code/MCP tool schemas exposed in the current session."
+    - "Discover capabilities before calling deferred tools."
+    - "Do not invent MCP server names, tool names, or arguments."
+    - "Do not put raw XML, source bytes, or a full diff into the conversational response."
+  ordered_steps:
+    - "Resolve repository and validate source_root with file/stat tools."
+    - "Resolve and verify base_branch; resolve branch creation point from feature_branch reflog when requested."
+    - "Verify feature_branch resolves to HEAD."
+    - "Capture pre-run git status --porcelain=v1 --untracked-files=all."
+    - "Retrieve git diff -U0 <base>...HEAD as opaque text."
+    - "Read coverage_report as opaque text and every production source file referenced by its File/@loc as bytes."
+    - "Invoke the pure Python parser with the JSON stdin envelope."
+    - "Validate the parser response and exact artifact schema."
+    - "Atomically write delta_gaps.json, read it back, and capture post-run status."
+    - "Permit no new or changed path other than delta_gaps.json."
+  capabilities:
+    git:
+      - resolve_ref
+      - reflog
+      - diff
+      - status
+    files:
+      - stat
+      - read_text
+      - read_bytes
+      - write_atomic
+      - delete
+    process:
+      - run_pure_python_parser
+  fallback: "If no Git/file MCP capability is exposed, use native VS Code Source Control or terminal Git/file operations without changing the parser contract."
+
+parser_contract:
+  script: scripts/parse_delta_gaps.py
+  invocation: "python3 scripts/parse_delta_gaps.py"
+  stdin_schema:
+    exact_keys:
+      - repo_root
+      - source_root
+      - diff
+      - coverage_xml
+      - source_files
+    fields:
+      repo_root: "Absolute repository path as an opaque context value."
+      source_root: "Repository-relative POSIX production source root."
+      diff: "Opaque output of git diff -U0 <base>...HEAD."
+      coverage_xml: "Opaque UTF-8 Coverage-tool XML text."
+      source_files: "Object mapping repository-relative paths to base64 source bytes."
+  stdout_schema:
+    exact_keys:
+      - artifact
+      - production_files_changed
+      - production_delta_lines
+      - uncovered_production_delta_lines
+  restrictions:
+    - "No Git subprocesses."
+    - "No filesystem reads or writes."
+    - "No network calls."
+    - "No test discovery or execution."
+    - "No raw input echoing."
+  validation:
+    - "repo_root must be absolute and source_root must be repository-relative."
+    - "Reject duplicate normalized source-file paths."
+    - "Require the XML root element ProjType67 before traversing the report."
+
+rules:
+  diff:
+    command: "git diff -U0 <base>...HEAD"
+    requirements:
+      - "Parse every +new_start,new_count hunk range."
+      - "Count only lines beginning with +; ignore -, context, hunk metadata, and no-newline markers."
+      - "Treat +++ b/<path> as a file header only before a hunk; count +++ source content inside a hunk as added code."
+      - "Accept +++ /dev/null for deleted files, validate their hunks, and retain no deleted lines."
+      - "Reset state at each diff --git file header."
+      - "Reject hunks that occur before a valid file path is established."
+      - "Verify hunk new-line counts are consumed exactly."
+      - "Normalize to repository-relative POSIX paths."
+      - "Retain only paths under source_root."
+      - "Exclude path components generated, test, and tests."
+      - "Sort paths lexicographically and line numbers numerically with no duplicates."
+  coverage:
+    schema: "ProjType67/Exec/Coverage/Files/File/@loc/ProjType15[@projMember18='SC']"
+    fields:
+      offsets: "Off/@val, semicolon-separated byte offsets."
+      statuses: "Stat/@val, semicolon-separated status values."
+    statuses:
+      0: "No executable statement; ignore."
+      1: "Uncovered statement interval; map every touched source line."
+      3: "Covered statement interval; ignore."
+    requirements:
+      - "Require exactly one SC ProjType15 element per production report file."
+      - "Require aligned numeric arrays and strictly increasing offsets."
+      - "Require every referenced source file's bytes."
+      - "Reject unknown statuses, malformed arrays, invalid offsets, duplicate files, and unknown structure."
+      - "Read source as bytes; offsets are not line numbers."
+  intersection: "Compute delta[path] ∩ uncovered[path] programmatically; the LLM must not calculate or edit line lists."
+
+artifact_contract:
+  path: delta_gaps.json
+  schema:
+    files: "Object of repository-relative production paths to sorted integer line arrays."
+  empty: '{"files": {}}'
+  requirements:
+    - "Only uncovered Git-delta lines."
+    - "Only production files under source_root."
+    - "No duplicate paths or line numbers."
+    - "Lexicographically sorted file keys and numerically sorted line arrays."
+    - "Validate every result against both generated mappings before writing."
+    - "Write atomically and read back before success."
+
+safety:
+  status_command: "git status --porcelain=v1 --untracked-files=all"
+  rules:
+    - "Capture status before and after."
+    - "Preserve pre-existing user changes."
+    - "Only delta_gaps.json may be a new or changed path."
+    - "On an unexpected modification, mark FAILED and remove only the newly generated artifact."
+    - "Never delete or revert user changes."
+
+fail_closed:
+  status: FAILED
+  stop_on:
+    - "Missing or invalid mandatory input."
+    - "Unverified ref, feature branch, or branch creation point."
+    - "Diff parse failure or hunk count mismatch."
+    - "Unreadable or unrecognized coverage XML."
+    - "Missing source bytes, invalid paths, malformed arrays, or invalid offsets."
+    - "Intersection, schema, atomic write, read-back, or safety validation failure."
+  forbidden_after_failure:
+    - "Do not emit partial delta_gaps.json."
+    - "Do not guess or continue with partial data."
+    - "Do not inspect or modify tests."
+
+report_contract:
+  statuses:
+    - GAPS_FOUND
+    - NO_GAPS
+    - FAILED
+  success_fields:
+    - "Base branch: resolved base commit"
+    - "Production files changed: count"
+    - "Production delta lines: count"
+  gaps_field: "Uncovered production delta lines: count"
+  no_gaps_text: "No uncovered lines exist within the production-code delta."
+  artifact: delta_gaps.json

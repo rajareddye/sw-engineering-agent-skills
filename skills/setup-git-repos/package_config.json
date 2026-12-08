@@ -1,0 +1,104 @@
+{
+  "_note": "Single source of truth. Edit here only. Read by the agent (SKILL.md) at runtime.",
+  "login": "gh auth login --hostname GIT_HOST --web --git-protocol https",
+  "auth_status": "gh auth status --hostname GIT_HOST",
+  "setup_git": "gh auth setup-git --hostname GIT_HOST",
+  "default_protocol": "https",
+  "branch_types": {
+    "bugfix":   "bugfix",
+    "feature":  "feature",
+    "release":  "release"
+  },
+  "repositories": {
+    "CODE_REPO": {
+      "role": "code",
+      "url": "GIT_HTTPS_BASE_URL/CODE_REPO.git",
+      "ci": "CI_SERVER_URL/job/CI_FOLDER/job/CODE_REPO/",
+      "registry": "ARTIFACT_REGISTRY_URL/packages/product?name=product&type=packages"
+    },
+    "CLIENT_PKG_CODE_REPO": {
+      "role": "code",
+      "url": "GIT_HTTPS_BASE_URL/CLIENT_PKG_CODE_REPO.git",
+      "ci": "CI_SERVER_URL/job/CI_FOLDER/job/CLIENT_PKG_CODE_REPO/",
+      "registry": "ARTIFACT_REGISTRY_URL/packages/client_pkg?name=client_pkg&type=packages"
+    },
+    "PAL_REPO": {
+      "role": "code",
+      "url": "GIT_HTTPS_BASE_URL/PAL_REPO.git",
+      "ci": "CI_SERVER_URL/job/CI_FOLDER/job/PAL_REPO/",
+      "registry": "ARTIFACT_REGISTRY_URL/packages/platform_api?name=platform_api&type=packages"
+    },
+    "ZIP_LIB_REPO": {
+      "role": "code",
+      "url": "GIT_HTTPS_BASE_URL/ZIP_LIB_REPO.git",
+      "ci": "CI_SERVER_URL/job/CI_FOLDER/job/ZIP_LIB_REPO/",
+      "registry": "ARTIFACT_REGISTRY_URL/packages/zip_lib?name=zip_lib&type=packages"
+    },
+    "EMULATOR_REPO": {
+      "role": "emulator",
+      "url": "GIT_HTTPS_BASE_URL/EMULATOR_REPO.git",
+      "registry": "ARTIFACT_REGISTRY_URL/packages/EMULATOR_PKG?name=EMULATOR_PKG&type=packages"
+    },
+    "TEST_REPO": {
+      "role": "test",
+      "url": "GIT_HTTPS_BASE_URL/TEST_REPO.git"
+    },
+    "LEGACY_TEST_REPO": {
+      "role": "test",
+      "url": "GIT_HTTPS_BASE_URL/LEGACY_TEST_REPO.git"
+    },
+    "ARCH_DOCS_REPO": {
+      "role": "requirements",
+      "url": "GIT_SSH_BASE_URL/ARCH_DOCS_REPO.git"
+    }
+  },
+  "packages": {
+    "product_variant_a_min": {
+      "CODE_REPO":              "develop",
+      "PAL_REPO":        "develop",
+      "EMULATOR_REPO":              "nightly-PRODUCT-variant_a_min_br",
+      "TEST_REPO": "PRODUCT-develop-variant_a_min"
+    },
+    "product_variant_a": {
+      "CODE_REPO":              "develop-variant_a_br",
+      "PAL_REPO":        "develop-variant_a_br",
+      "EMULATOR_REPO":              "nightly-PRODUCT-variant_a_br",
+      "TEST_REPO": "PRODUCT-develop-variant_a"
+    },
+    "product_variant_b": {
+      "CODE_REPO":              "develop-variant_b",
+      "PAL_REPO":        "develop-variant_b",
+      "EMULATOR_REPO":              "nightly-PRODUCT-variant_b",
+      "TEST_REPO": "PRODUCT-develop-variant_b"
+    },
+    "product_variant_c": {
+      "CODE_REPO":              "develop-variant_c_br",
+      "EMULATOR_REPO":              "nightly-PRODUCT-variant_c_br",
+      "LEGACY_TEST_REPO":             "PRODUCT-develop-variant_c_br"
+    },
+    "client_pkg_variant_a_min": {
+      "CLIENT_PKG_CODE_REPO":   "develop",
+      "ZIP_LIB_REPO":          "develop",
+      "EMULATOR_REPO":              "nightly-CLIENT-PKG-variant_a_min_br",
+      "TEST_REPO": "CLIENT-PKG-develop-variant_a_min_br"
+    },
+    "client_pkg_variant_a": {
+      "CLIENT_PKG_CODE_REPO":   "develop-variant_a_br",
+      "ZIP_LIB_REPO":          "develop-variant_a_br",
+      "EMULATOR_REPO":              "nightly-CLIENT-PKG-variant_a_br",
+      "TEST_REPO": "CLIENT-PKG-develop-variant_a_br"
+    },
+    "client_pkg_variant_b": {
+      "CLIENT_PKG_CODE_REPO":   "develop-variant_b",
+      "EMULATOR_REPO":              "nightly-CLIENT-PKG-variant_b",
+      "TEST_REPO": "CLIENT-PKG-develop-variant_b"
+    },
+    "client_pkg_variant_c": {
+      "CLIENT_PKG_CODE_REPO":   "develop-variant_c_br",
+      "EMULATOR_REPO":              "nightly-CLIENT-PKG-variant_c_br"
+    },
+    "arch_docs_pkg": {
+      "ARCH_DOCS_REPO": "master"
+    }
+  }
+}

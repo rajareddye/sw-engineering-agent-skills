@@ -1,0 +1,70 @@
+# Example skeleton of code-derived architecture rules (stripped down).
+# Statuses are produced by a checker script; do not hand-edit them.
+# Judgment-based lessons live in rulebook.yaml, not here.
+schema_version: 1
+baseline:
+  CODE_REPO: BASELINE_SHA_CODE
+  PAL_REPO: BASELINE_SHA_PAL
+rules:
+  # method: include-grep -- forbidden #include pattern in a set of paths
+  - id: ARCH-PRODUCT-001
+    category: layering
+    statement: PAL headers include only pal/ headers or standard-library headers.
+    severity: blocker            # blocker | major | minor
+    status: active               # active | violated
+    basis: code                  # code | cmake | guide-inference
+    guide_anchor: "Section title in the architecture guide"
+    check:
+      method: include-grep
+      pattern: '#\s*include\s*[<"](domain|utils|platform_stack)/'
+      paths: ["PAL_REPO/src/**/*.hpp", "PAL_REPO/src/**/*.h"]
+    evidence: PAL_REPO/src
+    review_hint: A new PAL include of a domain or platform header breaks the contract-only boundary.
+
+  # status: violated -- a rule that currently fails lists the known offenders
+  - id: ARCH-PRODUCT-002
+    category: concurrency
+    statement: Threads are created only by the shared thread pool; no direct std::thread or std::async.
+    severity: major
+    status: violated
+    basis: code
+    guide_anchor: "Thread pool"
+    check:
+      method: include-grep
+      pattern: 'std::thread\b|std::async|pthread_create'
+      paths: ["CODE_REPO/src/**/*.hpp", "CODE_REPO/src/**/*.cpp"]
+      exclude_paths: ["CODE_REPO/src/generated/**"]
+    known_violations:
+      - CODE_REPO/src/example/path/file.hpp
+    evidence: Short note on why the violation exists.
+
+  # method: cmake-target -- expected link visibility of a CMake target
+  - id: ARCH-PRODUCT-003
+    category: dependency-direction
+    statement: The core target exposes domain targets publicly; PAL stays private.
+    severity: major
+    status: active
+    basis: cmake
+    guide_anchor: "What the CMake files say"
+    check:
+      method: cmake-target
+      file: CODE_REPO/src/domain/core/CMakeLists.txt
+      target: ExampleCoreTarget
+      command: target_link_libraries
+      expect:
+        public: [domain::utils, domain::net]
+        private: [platform_api::app, platform_api::sys]
+
+  # method: manual -- cannot be searched mechanically; reviewer opens the examples
+  - id: ARCH-PRODUCT-004
+    category: phase-schedule
+    statement: Phases run in a fixed order; a new task keeps the documented order.
+    severity: major
+    status: active
+    basis: guide-inference
+    guide_anchor: "Phase schedules"
+    check:
+      method: manual
+      examples:
+        - CODE_REPO/src/example/path/schedule.cpp
+    review_hint: Check the scheduling function and the order of the phases.
