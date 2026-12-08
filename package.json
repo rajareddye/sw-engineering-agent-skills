@@ -2,10 +2,10 @@
   "name": "sw-engineering-agent-skills",
   "displayName": "SW Engineering Agent Skills",
   "description": "Agent skills for code review, architecture documentation, coverage-gap discovery, scenario documentation and repository setup.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "rajareddye",
   "license": "MIT",
-  "homepage": "https://marketplace.visualstudio.com/publishers/rajareddye",
+  "homepage": "https://github.com/rajareddye/sw-engineering-agent-skills",
   "repository": {
     "type": "git",
     "url": "https://github.com/rajareddye/sw-engineering-agent-skills"
